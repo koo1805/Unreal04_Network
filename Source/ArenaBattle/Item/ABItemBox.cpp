@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+﻿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Item/ABItemBox.h"
@@ -44,6 +44,7 @@ void AABItemBox::PostInitializeComponents()
 {
 	Super::PostInitializeComponents();
 
+	/*
 	UAssetManager& Manager = UAssetManager::Get();
 
 	TArray<FPrimaryAssetId> Assets;
@@ -57,6 +58,28 @@ void AABItemBox::PostInitializeComponents()
 		AssetPtr.LoadSynchronous();
 	}
 	Item = Cast<UABItemData>(AssetPtr.Get());
+	ensure(Item);
+
+	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AABItemBox::OnOverlapBegin);		//*/
+
+	// 이미 아이템이 설정되어 있는지 확인 -> 이미 설정됐다면 다시 설정할 필요없음
+	if (!IsValid(Item))
+	{
+		UAssetManager& Manager = UAssetManager::Get();
+
+		TArray<FPrimaryAssetId> Assets;
+		Manager.GetPrimaryAssetIdList(TEXT("ABItemData"), Assets);
+		ensure(0 < Assets.Num());
+
+		int32 RandomIndex = FMath::RandRange(0, Assets.Num() - 1);
+		FSoftObjectPtr AssetPtr(Manager.GetPrimaryAssetPath(Assets[RandomIndex]));
+		if (AssetPtr.IsPending())
+		{
+			AssetPtr.LoadSynchronous();
+		}
+		Item = Cast<UABItemData>(AssetPtr.Get());
+	}
+
 	ensure(Item);
 
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &AABItemBox::OnOverlapBegin);
