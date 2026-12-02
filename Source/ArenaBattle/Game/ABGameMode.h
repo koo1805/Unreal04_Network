@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/GameModeBase.h"
+#include "GameFramework/GameMode.h"
 #include "Interface/ABGameInterface.h"
 #include "ABGameMode.generated.h"
 
@@ -11,7 +11,7 @@
  * 
  */
 UCLASS()
-class ARENABATTLE_API AABGameMode : public AGameModeBase, public IABGameInterface
+class ARENABATTLE_API AABGameMode : public AGameMode, public IABGameInterface
 {
 	GENERATED_BODY()
 	
@@ -33,6 +33,17 @@ protected:
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 
 	virtual void StartPlay() override;
+
+	virtual void PostInitializeComponents() override;
+
+	// 타이머로 사용할 함수
+	void DefaultGameTimer();
+
+	// 현재 경기가 종료되면 호출할 함수
+	void FinishMatch();
+
+	// 타이머 핸들
+	FTimerHandle GameTimerHandle;
 
 protected:
 	// 플레이어 스타트 액터 배열

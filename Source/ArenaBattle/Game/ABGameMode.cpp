@@ -4,6 +4,7 @@
 #include "Game/ABGameMode.h"
 #include "ABGameMode.h"
 #include "Player/ABPlayerController.h"
+#include <Game/ABPlayerState.h>
 
 #include <ArenaBattle.h>
 #include "ABGameState.h"
@@ -25,6 +26,9 @@ AABGameMode::AABGameMode()
 	}
 
 	GameStateClass = AABGameState::StaticClass();
+
+	// 플레이어 스테이트 클래스 지정
+	PlayerStateClass = AABPlayerState::StaticClass();
 }
 
 FTransform AABGameMode::GetRandomStartTransform() const
@@ -43,7 +47,24 @@ FTransform AABGameMode::GetRandomStartTransform() const
 
 void AABGameMode::OnPlayerKilled(AController* Killer, AController* KilledPlayer, APawn* KilledPawn)
 {
+	// 로그 출력
+	AB_LOG(LogABNetwork, Log, TEXT("%s"), TEXT("Begin"));
 
+	// 점수 획득 처리
+	APlayerState* KillerPlayerState = Killer->PlayerState;
+	if (KillerPlayerState)
+	{
+		// 이게 OOP가 공격 받는 이유 중 하나
+		KillerPlayerState->SetScore(KillerPlayerState->GetScore() + 1);
+
+		// 목표 킬(점) 수
+		int32 TargetScore = 2;
+		if (KillerPlayerState->GetScore() >= TargetScore)
+		{
+			// 경기 종료 처리
+			FinishMatch();
+		}
+	}
 }
 
 void AABGameMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)
@@ -115,6 +136,65 @@ void AABGameMode::StartPlay()
 	for (auto* PlayerStart : TActorRange<APlayerStart>(GetWorld()))
 	{
 		PlayerStartArray.Add(PlayerStart);
+	}
+
+}
+
+void AABGameMode::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+
+	// 카운트 다운 (게임 시간 제한)
+	GetWorld()->GetTimerManager().SetTimer(
+		GameTimerHandle,
+		this,
+		&AABGameMode::DefaultGameTimer,
+		GetWorldSettings()->GetEffectiveTimeDilation()/*1.0f*/,
+		true
+	);
+}
+
+void AABGameMode::DefaultGameTimer()
+{
+	// 남은 시간을 계산
+	auto* const ABGameState = Cast<AABGameState>(GameState);
+	if (ABGameState)
+	{
+		// 1초씩 감소 처리
+		ABGameState->RemainingTime -= 1;
+
+		// 남은 시간 출력
+		AB_LOG(LogABNetwork, Log, TEXT("남은 시간 : %d"), ABGameState->RemainingTime);
+
+		// 게임시간이 모두 흘렀는지 확인
+		if (ABGameState->RemainingTime <= 0)
+		{
+			// 게임 시간이 모두 지났으면 매치(경기) 상태 변경
+			if (GetMatchState() == MatchState::InProgress)
+			{
+				// 경기가 진향중 일때 경기 종료 처리
+				FinishMatch();
+			}
+			// 게임이 종료되고, 다음 경기를 기다리는 중일 때는 월드 이동
+			else if(GetMatchState() == MatchState::WaitingPostMatch)
+			{
+				// Servertravel은 서버에 점속한 클라이언트의 접속을 유지한채로 다른 레벨로 이동 시키는 함수
+				GetWorld()->ServerTravel(TEXT("/Game/ArenaBattle/Maps/Part3Step2?listen"));
+			}
+		}
+	}
+}
+
+void AABGameMode::FinishMatch()
+{
+	auto* const ABGameState = Cast<AABGameState>(GameState);
+	if (ABGameState && IsMatchInProgress())		// GetMatchState() == MatchState::InProgress
+	{
+		// 경기 종료 함수
+		EndMatch();
+
+		// 경기 종료 처리 후 잠시 대기를 위해 타이머 시간 조정
+		ABGameState->RemainingTime = ABGameState->ShowResultWaitingTime;
 	}
 
 }
