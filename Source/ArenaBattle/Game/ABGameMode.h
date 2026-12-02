@@ -18,7 +18,11 @@ class ARENABATTLE_API AABGameMode : public AGameModeBase, public IABGameInterfac
 public:
 	AABGameMode();
 
-	virtual void OnPlayerDead() override;
+	// 랜덤 리스폰 위치 반환 함수
+	virtual FTransform GetRandomStartTransform() const override;
+
+	// 누가 누구를 죽였는지에 대한 정보를 전달할 수 있도록 선언
+	virtual void OnPlayerKilled(AController* Killer, AController* KilledPlayer, APawn* KilledPawn) override;
 
 protected:
 	// 로그인 관련 함수
@@ -29,4 +33,8 @@ protected:
 	virtual void PostLogin(APlayerController* NewPlayer) override;
 
 	virtual void StartPlay() override;
+
+protected:
+	// 플레이어 스타트 액터 배열
+	TArray<TObjectPtr<class APlayerStart>> PlayerStartArray;
 };

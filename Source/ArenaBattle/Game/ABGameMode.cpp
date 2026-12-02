@@ -7,6 +7,8 @@
 
 #include <ArenaBattle.h>
 #include "ABGameState.h"
+#include <EngineUtils.h>
+#include <GameFramework/PlayerStart.h>
 
 AABGameMode::AABGameMode()
 {
@@ -25,7 +27,21 @@ AABGameMode::AABGameMode()
 	GameStateClass = AABGameState::StaticClass();
 }
 
-void AABGameMode::OnPlayerDead()
+FTransform AABGameMode::GetRandomStartTransform() const
+{
+	// 플레이어 스타트 액터 배열에서 랜덤으로 선택 후 반환
+	if (PlayerStartArray.Num() == 0)
+	{
+		return FTransform(FVector(0.0f, 0.0f, 45.8f));
+	}
+
+	// 랜덤으로 인덱스 선택
+	int32 RandIndex = FMath::RandRange(0, PlayerStartArray.Num() - 1);
+
+	return PlayerStartArray[RandIndex]->GetActorTransform();
+}
+
+void AABGameMode::OnPlayerKilled(AController* Killer, AController* KilledPlayer, APawn* KilledPawn)
 {
 
 }
@@ -94,4 +110,11 @@ void AABGameMode::StartPlay()
 	Super::StartPlay();
 
 	AB_LOG(LogABNetwork, Log, TEXT("%s"), TEXT("End"));
+
+	// 월드에 배치된 플레이어 스타트 액터 검색 후 저장
+	for (auto* PlayerStart : TActorRange<APlayerStart>(GetWorld()))
+	{
+		PlayerStartArray.Add(PlayerStart);
+	}
+
 }
